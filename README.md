@@ -1,0 +1,82 @@
+# AI Career Intelligence System
+
+AI Career Intelligence System is a local Streamlit app that turns a resume into a career exploration report. It extracts skills and experience, recommends roles through Ollama, compares the resume with saved job posts, and suggests what to learn next.
+
+## What the app does
+
+| Area | What you get |
+| --- | --- |
+| Resume fit | Detected skills, experience, and up to three recommended roles with explanations and fit scores. |
+| Skills to improve | Learning priorities for each role. Select a skill to generate a topic outline and a practice project. |
+| Relevant jobs | Naukri search links for the recommended roles and up to three historical matches from the available job data. |
+| Career Assistant | Follow-up questions about the current resume and its report, with replies from the configured Ollama model. |
+
+## Quick start on Windows
+
+Install Python 3.14 and Ollama. The local project has been checked with Python 3.14.6. Run these commands in PowerShell:
+
+```powershell
+git clone https://github.com/madhu2003-2/AI-Career-Intelligence-System.git
+Set-Location -LiteralPath 'AI-Career-Intelligence-System'
+py -3.14 -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Run `ollama list` to verify Ollama is responding. If it is stopped, run `ollama serve` in a separate terminal. Download the default model and start Streamlit:
+
+```powershell
+ollama pull qwen3:4b
+.\venv\Scripts\python.exe -m streamlit run .\web_app\app.py
+```
+
+Open the local URL printed by Streamlit. You can also use `start_app.ps1` once `venv` is ready. Upload a resume to begin automatically, or paste text and choose **Analyze pasted text**.
+
+### Resume formats
+
+- Text-based PDFs, DOCX files, TXT files, PNG and JPEG images, and pasted text are supported.
+- Image OCR uses Tesseract or the built-in Windows OCR engine. Scanned PDFs also require Poppler to render pages. Set `TESSERACT_CMD` or `POPPLER_PATH` for tools outside the default search locations.
+- Legacy `.doc` conversion requires LibreOffice.
+
+## How it works
+
+1. The app validates the input, extracts text, recognizes skills, parses employment dates, and builds a profile for the current resume. Overlapping employment dates are counted once.
+2. Ollama suggests role titles and the skills each role may require. Python checks the resume evidence and calculates **role fit = 70% skill score + 30% experience score**.
+3. The job matcher compares extracted skills with the listed requirements of each posting. The historical cards use skill overlap, with posting date breaking ties. Optional semantic scoring affects the broader internal ranking.
+4. The app turns below-target skills into learning priorities. Career Assistant uses an excerpt of the resume, selected results, and recent messages to answer follow-up questions. The chat resets when the active resume changes.
+
+## Configuration
+
+Set these variables in the shell that starts Streamlit. `.env.example` lists the available settings. The app reads process environment variables.
+
+| Variable | Default or effect |
+| --- | --- |
+| `RESUME_AI_MODEL` | `qwen3:4b` |
+| `RESUME_AI_TIMEOUT` | `240` seconds for Ollama requests |
+| `CAREER_SEMANTIC_ENABLED` | `1`. Set `0` to skip the sentence-transformer and use baseline ranking. |
+| `DB_PASSWORD` | Leave unset to use the bundled CSV. Set it to enable the optional MySQL job query with `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_NAME`. |
+| `TESSERACT_CMD`, `POPPLER_PATH` | Optional paths for OCR and PDF rendering tools. |
+
+`cleaned_jobs.csv` is a historical listing snapshot. Follow the Naukri search links for current listings. `skill_final_master.csv` supports skill recognition and normalization. The web workflow builds a profile per upload and can read jobs from MySQL. The optional, separate `candidate_profile_cli.py` writes candidate records to a configured MySQL database.
+
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `web_app/app.py` | Streamlit upload, results, skill selection, and chat UI. |
+| `web_app/services/` | Input validation, analysis flow, ranking, insights, and chat. |
+| `resume_ai/` | Resume parsing, profile building, role assessment, and learning plans. |
+| `resume_extractor.py`, `scripts/windows_ocr.ps1` | Document and image text extraction. |
+| `job_matching_engine.py`, `semantic_job_matcher.py` | Baseline job scoring and optional semantic similarity. |
+| `tests/` | Focused analysis, file-handling, and ranking tests. |
+
+## Tests
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_automated_analysis.py -v
+```
+
+The tests cover input isolation, mixed PDF/OCR routing, overlapping experience, job grouping, and partial results when role or job engines fail. They simulate external model responses where appropriate.
+
+## Interpreting results
+
+Role scores describe the evidence in the resume against the skill sample assessed for a role. Learning stars indicate priority. A resume can omit skills the user already has. Role suggestions and generated lessons depend on Ollama, and old job posts may have closed.
