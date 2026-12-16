@@ -60,6 +60,19 @@ class CareerAssistantTests(unittest.TestCase):
         self.assertIn("Final question: " + question, messages[-1]["content"])
         self.assertIn("Copy exact names, numbers, dates", messages[0]["content"])
 
+    def test_compact_chat_quotes_an_unambiguous_count(self):
+        report = {"profile": {"resume_text": "Automated reconciliation across 24 stores and saved 6 hours."}}
+        history = [{"role": "user", "content": "How many stores did my reconciliation work cover?"}]
+        with patch.object(chat_service, "NUM_CTX", 2048), patch.object(chat_service, "chat_with_ollama") as chat:
+            answer = chat_service.answer_career_question(report, history)
+        self.assertTrue(answer.startswith("**24 stores.**"))
+        self.assertIn("Automated reconciliation across 24 stores and saved 6 hours.", answer)
+        chat.assert_not_called()
+        self.assertIsNone(chat_service._explicit_resume_count(
+            "Automated reconciliation across 24 stores in 2021.\nAutomated reconciliation across 27 stores in 2022.",
+            "How many stores did my reconciliation work cover?",
+        ))
+
     def test_stream_retries_legacy_think_error_before_first_chunk(self):
         class OldServerError(RuntimeError):
             status_code = 400

@@ -149,7 +149,8 @@ def _compact_question(context: dict, text: str, earlier_questions: str) -> str:
         sections = ["Most relevant resume lines:\n" + "\n".join(context["resume_passages"])]
         if earlier_questions:
             sections.append(f"Previous questions: {earlier_questions}")
-    if "role_analysis" in context:
+    asking_about_roles = bool(_terms(question) & {"career", "role", "roles", "job", "jobs", "roadmap", "recommended"})
+    if "role_analysis" in context and (not evidence or asking_about_roles):
         sections.append(f"Role analysis: {_json(context['role_analysis'])}")
     sections.append(f"Final question: {question}")
     return "\n\n".join(sections)
@@ -194,10 +195,41 @@ def _messages(report: dict, history: list[dict]) -> list[dict[str, str]]:
     return [{"role": "system", "content": system}, {"role": "user", "content": content}]
 
 
+def _explicit_resume_count(text: str, question: str) -> tuple[str, str] | None:
+    """Answer only when a quantity is written next to the asked unit in relevant evidence."""
+    match = re.match(r"how many\s+([a-z][a-z-]*s)\b(.*)", question.strip(), re.IGNORECASE)
+    if not match:
+        return None
+
+    unit, description = match.groups()
+    terms = _terms(description)
+    if not terms or re.search(r"\b(?:could|need|plan|should|will|would)\b", description, re.IGNORECASE):
+        return None
+
+    quantity = re.compile(rf"\b\d+(?:,\d{{3}})*(?:\.\d+)?\s+{re.escape(unit)}\b", re.IGNORECASE)
+    matches = {}
+    for line in text.splitlines():
+        if terms & _terms(line):
+            for item in quantity.findall(line):
+                matches.setdefault(" ".join(item.split()).casefold(), line.strip())
+    if len(matches) == 1:
+        return next(iter(matches.items()))
+    return None
+
+
 def stream_career_answer(report: dict, history: list[dict]) -> Iterator[str]:
     """Yield answer text as Ollama produces it. Thinking output stays out of chat."""
+    messages = _messages(report, history)
+    if NUM_CTX <= 2048:
+        resume = str((report.get("profile") or {}).get("resume_text") or "")
+        supported_count = _explicit_resume_count(resume, str(history[-1]["content"]))
+        if supported_count:
+            quantity, evidence = supported_count
+            yield f"**{quantity}.** The resume says “{evidence}”"
+            return
+
     responses = chat_with_ollama(
-        _messages(report, history), stream=True,
+        messages, stream=True,
         options={"temperature": 0 if NUM_CTX <= 2048 else 0.15,
                  "num_ctx": NUM_CTX, "num_predict": ANSWER_TOKENS},
     )
