@@ -9,16 +9,19 @@ from .resume_service import build_profile_from_text
 from .insights_service import build_insights
 
 logger = logging.getLogger(__name__)
-ANALYSIS_VERSION = '3.0-ollama-snapshot'
+ANALYSIS_VERSION = '3.2-ollama-snapshot'
 
 
-def analyze_resume(active_input, *, progress=None, role_engine=None, job_engine=None):
+def analyze_resume(active_input, *, progress=None, profile_ready=None, roles_ready=None,
+                   role_engine=None, job_engine=None):
     emit = progress or (lambda percent, message: None)
     emit(5, 'Reading your resume')
     with tempfile.TemporaryDirectory(prefix='career_analysis_') as folder:
         text = read_input(active_input['kind'], active_input['name'], active_input['data'], Path(folder))
     emit(25, 'Identifying skills and experience')
     profile = build_profile_from_text(text)
+    if profile_ready is not None:
+        profile_ready(profile)
     result = {'profile': profile, 'warnings': [], 'stages': {}, 'version': ANALYSIS_VERSION,
               'input_hash': hashlib.sha256(active_input['data']).hexdigest()}
     emit(40, 'Ollama is assessing suitable career roles')
@@ -33,12 +36,15 @@ def analyze_resume(active_input, *, progress=None, role_engine=None, job_engine=
         roles = {'recommended_roles': []}
         result['stages']['roles'] = 'unavailable'
         result['warnings'].append('Career role analysis is unavailable. Check that Ollama is running and the configured model is installed, then retry.')
+    suggested_roles = roles.get('recommended_roles') or []
+    if roles_ready is not None and suggested_roles:
+        roles_ready(suggested_roles)
     emit(70, 'Finding matching jobs for this resume')
     if job_engine is None:
         from .ranking_service import rank_profile_jobs
         job_engine = rank_profile_jobs
     try:
-        ranking = job_engine(profile, roles.get('recommended_roles') or [])
+        ranking = job_engine(profile, suggested_roles)
         result['stages']['jobs'] = 'complete'
         result['warnings'].extend(ranking.get('warnings', []))
     except Exception:

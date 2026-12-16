@@ -1,0 +1,17 @@
+[server]
+enableStaticServing = true
+maxUploadSize = 20
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#943f2e"
+backgroundColor = "#faf7f2"
+secondaryBackgroundColor = "#f2ebe3"
+textColor = "#261b17"
+borderColor = "#dfd1c4"
+showWidgetBorder = true
+font = "sans-serif"
+baseRadius = "medium"

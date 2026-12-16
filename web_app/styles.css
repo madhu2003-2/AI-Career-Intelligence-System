@@ -1,0 +1,363 @@
+:root {
+    color-scheme: light;
+    --career-page: #faf7f2;
+    --career-sidebar: #ede4da;
+    --career-surface: #fffdfa;
+    --career-inset: #f4ede5;
+    --career-hero: #f3e7db;
+    --career-line: #dbcbbd;
+    --career-ink: #261b17;
+    --career-muted: #69564d;
+    --career-accent: #943f2e;
+    --career-accent-hover: #773123;
+    --career-on-accent: #fffdf9;
+    --career-soft: #f0ded3;
+    --career-soft-ink: #773a2c;
+    --career-mapped: #3e654b;
+    --career-heading: Georgia, "Times New Roman", serif;
+    --career-body: "Source Sans", "Segoe UI", system-ui, sans-serif;
+    --career-shadow: 0 18px 45px rgb(99 64 45 / 8%);
+}
+
+:root:has(.career-theme-midnight) {
+    color-scheme: dark;
+    --career-page: #0e1622;
+    --career-sidebar: #111d2b;
+    --career-surface: #172536;
+    --career-inset: #1e3044;
+    --career-hero: #162639;
+    --career-line: #34495e;
+    --career-ink: #f1f5fa;
+    --career-muted: #b8c7d8;
+    --career-accent: #87e7d2;
+    --career-accent-hover: #aef6e5;
+    --career-on-accent: #102821;
+    --career-soft: #23443f;
+    --career-soft-ink: #b0f3e3;
+    --career-mapped: #9ee9ca;
+    --career-heading: "Segoe UI", system-ui, sans-serif;
+    --career-shadow: 0 18px 45px rgb(0 0 0 / 19%);
+}
+
+:root:has(.career-theme-botanical) {
+    --career-page: #f4f6ee;
+    --career-sidebar: #e5ebdb;
+    --career-surface: #fcfdf7;
+    --career-inset: #edf1e5;
+    --career-hero: #eaf0df;
+    --career-line: #ccd6c0;
+    --career-ink: #243329;
+    --career-muted: #4d6253;
+    --career-accent: #305b46;
+    --career-accent-hover: #234535;
+    --career-on-accent: #fbfdf8;
+    --career-soft: #dfeadd;
+    --career-soft-ink: #305744;
+    --career-mapped: #365b35;
+    --career-shadow: 0 18px 45px rgb(58 79 52 / 8%);
+}
+
+.stApp, [data-testid="stMain"] {
+    background: var(--career-page);
+    color: var(--career-ink);
+    font-family: var(--career-body);
+}
+
+[data-testid="stHeader"] {
+    background: var(--career-page);
+}
+
+[data-testid="stHeader"] button,
+[data-testid="stSidebar"] button,
+[data-testid="stSidebarCollapseButton"] [data-testid="stIconMaterial"],
+[data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"] {
+    color: var(--career-ink);
+}
+
+[data-testid="stMainBlockContainer"] {
+    max-width: 80rem;
+    padding-inline: clamp(1.25rem, 3.6vw, 3.65rem);
+    padding-top: 3.65rem;
+}
+
+.stApp :is(h1, h2, h3) {
+    color: var(--career-ink);
+    font-family: var(--career-heading);
+    letter-spacing: -0.025em;
+    scroll-margin-top: 4.75rem;
+}
+
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stWidgetLabel"],
+.stApp [data-testid="stText"],
+.stApp [data-testid="stMetricValue"] {
+    color: var(--career-ink);
+}
+
+.stApp [data-testid="stCaptionContainer"] {
+    color: var(--career-muted);
+    opacity: 1;
+}
+
+.stApp a:not(.career-brand, .career-action, .career-nav a, [role="button"]) {
+    color: var(--career-accent);
+}
+
+[data-testid="stSidebar"] {
+    background: var(--career-sidebar);
+    border-right: 1px solid var(--career-line);
+}
+
+.career-brand {
+    display: inline-block;
+    margin-bottom: 1.6rem;
+    font: 700 1.6rem/1.06 var(--career-heading);
+    letter-spacing: -0.045em;
+    color: var(--career-ink);
+    text-decoration: none;
+}
+
+.career-brand::before {
+    display: block;
+    width: 1.85rem;
+    height: 0.22rem;
+    margin-bottom: 0.8rem;
+    background: var(--career-accent);
+    content: "";
+}
+
+.career-nav {
+    display: grid;
+    gap: 0.18rem;
+    padding-bottom: 1rem;
+    margin-bottom: 0.15rem;
+    border-bottom: 1px solid var(--career-line);
+}
+
+.career-nav a {
+    padding: 0.54rem 0.65rem;
+    border-radius: 0.5rem;
+    color: var(--career-ink);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.career-nav a:hover,
+.career-nav a:focus-visible {
+    background: var(--career-soft);
+    color: var(--career-soft-ink);
+}
+
+.career-hero {
+    display: grid;
+    grid-template-columns: 1.18fr 1fr;
+    min-height: 23.5rem;
+    overflow: hidden;
+    margin-bottom: 0.7rem;
+    border: 1px solid var(--career-line);
+    border-radius: 1.35rem;
+    background: var(--career-hero);
+    box-shadow: var(--career-shadow);
+    scroll-margin-top: 4.75rem;
+}
+
+.career-hero-copy {
+    align-self: center;
+    min-width: 0;
+    padding: clamp(1.7rem, 3.6vw, 3.4rem);
+}
+
+.career-hero h1 {
+    max-width: 13ch;
+    margin: 0;
+    padding: 0;
+    font-size: clamp(2.6rem, 4.35vw, 4.4rem);
+    line-height: 1.01;
+    letter-spacing: -0.065em;
+    font-weight: 700;
+}
+
+.career-hero p {
+    max-width: 31ch;
+    margin: 1.2rem 0 1.5rem;
+    color: var(--career-muted);
+    font-size: 1.10rem;
+    line-height: 1.5;
+}
+
+.career-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-height: 2.85rem;
+    padding: 0.55rem 1rem;
+    border-radius: 0.58rem;
+    background: var(--career-accent);
+    color: var(--career-on-accent);
+    text-decoration: none;
+    font-weight: 700;
+}
+
+.career-action:hover {
+    background: var(--career-accent-hover);
+    color: var(--career-on-accent);
+    text-decoration: none;
+}
+
+.career-action:focus-visible {
+    outline: 2px solid var(--career-accent);
+    outline-offset: 4px;
+}
+
+.career-hero-media {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    background: var(--career-inset);
+}
+
+.career-hero-media img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+}
+
+.stApp [data-testid="stVerticalBlock"] { border-color: var(--career-line); }
+
+.st-key-career-upload,
+.st-key-career-conversation,
+[class*="st-key-career-role-"],
+.stApp [data-testid="stMetric"],
+.stApp [data-testid="stExpander"] details,
+.stApp [data-testid="stStatusWidget"],
+.stApp [data-testid="stForm"] {
+    border-color: var(--career-line);
+    background: var(--career-surface);
+    color: var(--career-ink);
+}
+
+.st-key-career-upload {
+    padding: clamp(1rem, 2.6vw, 1.65rem);
+    border: 1px solid var(--career-line);
+    border-radius: 1rem;
+}
+
+.st-key-career-upload h2 { padding-block: 0; }
+.st-key-career-upload [data-testid="stForm"] { padding: 0; border: 0; }
+
+.stApp [data-testid="stFileUploaderDropzone"] {
+    min-height: 6.8rem;
+    background: var(--career-inset);
+    color: var(--career-ink);
+    border: 1px dashed var(--career-line);
+    border-radius: 0.8rem;
+}
+
+.stApp [data-testid="stFileUploaderDropzoneInstructions"] span,
+.stApp [data-testid="stFileUploaderFileData"] small {
+    color: var(--career-muted);
+}
+
+.stApp [data-testid="stTabs"] [role="tablist"] { border-color: var(--career-line); }
+.stApp [data-testid="stTabs"] [role="tab"] { color: var(--career-muted); }
+.stApp [data-testid="stTabs"] [role="tab"][aria-selected="true"] { color: var(--career-accent); }
+.stApp [data-testid="stTab"] [data-testid="stMarkdownContainer"] { color: inherit; }
+.stApp [data-testid="stTabs"] .react-aria-SelectionIndicator { background: var(--career-accent); }
+
+.stApp :is(button[kind="secondary"], a[role="button"]),
+.stApp [data-testid="stDownloadButton"] button {
+    border-color: var(--career-line);
+    background: var(--career-surface);
+    color: var(--career-ink);
+}
+
+.stApp :is(button[kind="secondary"], a[role="button"]):hover {
+    border-color: var(--career-accent);
+    color: var(--career-accent);
+}
+
+.stApp button[kind="primary"] {
+    border-color: var(--career-accent);
+    background: var(--career-accent);
+    color: var(--career-on-accent);
+}
+
+.stApp button[kind="primary"] [data-testid="stMarkdownContainer"] { color: inherit; }
+.stApp button[kind="primary"]:hover { background: var(--career-accent-hover); }
+
+.stApp [data-testid="stSelectbox"] [role="group"],
+[data-testid="stSelectboxVirtualDropdown"],
+.stApp [data-testid="stTextArea"] div:has(> textarea),
+.stApp [data-testid="stChatInput"] > div {
+    border-color: var(--career-line);
+    background: var(--career-surface);
+    color: var(--career-ink);
+}
+
+.stApp [data-testid="stSelectbox"] [role="group"]:focus-within,
+.stApp [data-testid="stTextArea"] div:has(> textarea):focus-within,
+.stApp [data-testid="stChatInput"] > div:focus-within { border-color: var(--career-accent); }
+
+.stApp [data-testid="stSelectbox"] input,
+[data-testid="stSelectboxVirtualDropdown"] [role="option"],
+.stApp :is([data-testid="stTextArea"], [data-testid="stChatInput"]) textarea {
+    background: transparent;
+    color: var(--career-ink);
+}
+
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] > div {
+    background: transparent;
+    color: inherit;
+}
+
+[data-testid="stSelectboxVirtualDropdown"] [role="option"]:is(:hover, [aria-selected="true"], [data-focused]) > div {
+    background: var(--career-inset);
+}
+
+.stApp :is(input, textarea)::placeholder { color: var(--career-muted); }
+.stApp [data-testid="InputInstructions"] { color: var(--career-muted); }
+.stApp [data-testid="stChatInputSubmitButton"] { background: var(--career-soft); color: var(--career-accent); }
+
+.stApp [data-testid="stAlert"] [role="alert"] {
+    background: var(--career-inset);
+    color: var(--career-ink);
+}
+
+.stApp [data-testid="stChatMessage"] {
+    background: var(--career-inset);
+    color: var(--career-ink);
+    border-radius: 0.85rem;
+}
+
+.skill-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.skill-chip {
+    padding: 0.25rem 0.65rem;
+    border: 1px solid transparent;
+    border-radius: 99px;
+    background: var(--career-soft);
+    color: var(--career-soft-ink);
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.skill-chip.mapped { border-color: var(--career-line); background: var(--career-surface); color: var(--career-mapped); }
+.skill-chip.mapped::before { content: "✓ "; }
+
+@media (max-width: 780px) {
+    .career-hero { grid-template-columns: 1fr; min-height: 0; }
+    .career-hero h1 { font-size: clamp(2.55rem, 8.8vw, 4rem); }
+    .career-hero-media { min-height: 11rem; aspect-ratio: 2.2 / 1; }
+}
+
+@media (max-width: 480px) {
+    [data-testid="stMainBlockContainer"] { padding-inline: 1rem; padding-top: 3.25rem; }
+    .stApp h2 { font-size: 1.85rem; line-height: 1.15; }
+    .career-hero-copy { padding: 1.55rem; }
+    .career-hero p { font-size: 1rem; }
+    .career-hero { border-radius: 1rem; }
+}

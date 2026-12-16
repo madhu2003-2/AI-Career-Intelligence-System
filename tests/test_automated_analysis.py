@@ -25,11 +25,21 @@ def role(title='Data Analyst'):
 class AnalysisTests(unittest.TestCase):
     def test_pasted_text_has_current_profile_and_three_role_request(self):
         calls=[]
+        stages = []
         def engine(profile, **kwargs):
+            stages.append('roles')
             calls.append((profile, kwargs))
             return {'recommended_roles': [role('Data Analyst'), role('Business Analyst'), role('BI Analyst')]}
+
+        def jobs(profile, roles):
+            stages.append('jobs')
+            return {'top_results': [], 'role_jobs': {}}
+
         result=analyze_resume({'kind':'text','name':'resume','data':TEXT.encode()},
-            role_engine=engine, job_engine=lambda profile,roles: {'top_results': [], 'role_jobs': {}})
+            role_engine=engine, job_engine=jobs,
+            profile_ready=lambda _: stages.append('profile preview'),
+            roles_ready=lambda _: stages.append('roles preview'))
+        self.assertEqual(stages, ['profile preview', 'roles', 'roles preview', 'jobs'])
         self.assertEqual(result['status'],'done')
         self.assertEqual(calls[0][1]['max_roles'],3)
         self.assertEqual(calls[0][1]['evidence_text'],TEXT)
@@ -84,12 +94,34 @@ class AnalysisTests(unittest.TestCase):
     def test_mixed_pdf_ocr_runs_on_scanned_page_only(self):
         from resume_extractor import extract_pdf_text
         reader=SimpleNamespace(is_encrypted=False,pages=[
-            SimpleNamespace(extract_text=lambda:TEXT),SimpleNamespace(extract_text=lambda:'')])
+            SimpleNamespace(extract_text=lambda:TEXT),
+            SimpleNamespace(extract_text=lambda:'', get=lambda key: object())])
         with patch('pypdf.PdfReader',return_value=reader), patch('resume_extractor._ocr_pdf_page',return_value='Scanned page skills: Docker and Kubernetes') as ocr:
             text=extract_pdf_text(Path('mixed.pdf'))
         self.assertIn('Docker',text)
         self.assertIn('Jane Smith',text)
         ocr.assert_called_once_with(Path('mixed.pdf'),2)
+
+    def test_resume_with_blank_last_page_does_not_require_ocr(self):
+        from resume_extractor import extract_pdf_text
+
+        reader = SimpleNamespace(is_encrypted=False, pages=[
+            SimpleNamespace(extract_text=lambda: TEXT),
+            SimpleNamespace(extract_text=lambda: '', get=lambda key: None),
+        ])
+        with patch('pypdf.PdfReader', return_value=reader), patch('resume_extractor._ocr_pdf_page') as ocr:
+            self.assertEqual(extract_pdf_text(Path('resume.pdf')), TEXT)
+            ocr.assert_not_called()
+
+    def test_pdf_without_readable_text_is_rejected(self):
+        from resume_extractor import extract_pdf_text
+
+        reader = SimpleNamespace(is_encrypted=False, pages=[
+            SimpleNamespace(extract_text=lambda: '', get=lambda key: object()),
+        ])
+        with patch('pypdf.PdfReader', return_value=reader), patch('resume_extractor._ocr_pdf_page', return_value=''):
+            with self.assertRaisesRegex(ValueError, 'No readable text'):
+                extract_pdf_text(Path('unreadable.pdf'))
 
     def test_image_ocr_route(self):
         from PIL import Image
@@ -125,6 +157,42 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(result['role_jobs']['Data Analyst'][0]['job_url'],'https://example.com/job')
         self.assertEqual(result['top_results'][0]['matched_skills'],1)
         self.assertIn('python',result['top_results'][0]['missing_skill_names'])
+
+    def test_business_intelligence_group_requires_all_role_terms(self):
+        profile = {'unique_skills': ['SQL'], 'experience_years': 0, 'resume_text': TEXT}
+        job = {'company': 'Example', 'location': 'Remote', 'skills_required': 'SQL',
+               'experience_required': '0-1 years', 'posting_date': '2025-06-01'}
+        jobs = [
+            dict(job, job_id=1, job_title='Business Analyst', job_url='https://www.naukri.com/business-analyst'),
+            dict(job, job_id=2, job_title='Senior BI Analyst', job_url='https://www.naukri.com/bi-analyst'),
+        ]
+        with patch.dict(os.environ, {'CAREER_SEMANTIC_ENABLED': '0'}):
+            result = rank_profile_jobs(profile, [role('Business Intelligence Analyst')], job_rows=jobs)
+
+        self.assertEqual(result['eligible_jobs'], 2)
+        self.assertEqual([row['job_id'] for row in result['role_jobs']['Business Intelligence Analyst']], [2])
+        self.assertEqual([row['job_id'] for row in result['naukri_top_jobs']], [2])
+
+    def test_app_shows_previous_job_posts_when_ollama_is_unavailable(self):
+        from streamlit.testing.v1 import AppTest
+
+        job = {'job_id': 1, 'job_title': 'Data Analyst', 'company': 'Example', 'location': 'Remote',
+               'skills_required': 'SQL', 'experience_required': '0-1 years',
+               'job_url': 'https://www.naukri.com/data-analyst', 'posting_date': '2025-06-01'}
+        app_file = Path(__file__).resolve().parents[1] / 'web_app' / 'app.py'
+        with patch.dict(os.environ, {'CAREER_SEMANTIC_ENABLED': '0'}), \
+                patch('resume_ai.role_recommender_ai.start_model_warmup'), \
+                patch('resume_ai.role_recommender_ai.recommend_roles', side_effect=ConnectionError('offline')), \
+                patch('web_app.services.snapshot_ranking.load_jobs', return_value=([job], 'Test data', [])):
+            app = AppTest.from_file(app_file, default_timeout=60).run()
+            self.assertFalse(app.exception)
+            app.text_area[0].set_value(TEXT)
+            next(button for button in app.button if button.label == 'Analyze pasted text').click().run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state['analysis']['status'], 'partial')
+        jobs_tab = next(tab for tab in app.tabs if tab.label == 'Relevant jobs')
+        self.assertTrue(any('Data Analyst' in item.value for item in jobs_tab.markdown))
 
     def test_role_market_gaps_integrate_with_actual_job_results(self):
         from web_app.services.insights_service import build_insights

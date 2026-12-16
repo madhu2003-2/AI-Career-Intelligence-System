@@ -163,12 +163,15 @@ def extract_pdf_text(file_path):
         letters = sum(character.isalpha() for character in text)
         # Evaluate every page; a text cover page must not hide scanned pages.
         if letters < 40 or text.count("\ufffd") > max(3, len(text)//20):
+            if not text.strip() and page.get("/Contents") is None:
+                continue
             ocr_text = _ocr_pdf_page(file_path, number)
             if len(ocr_text.strip()) > len(text.strip()):
                 text = ocr_text
-        if not text.strip():
-            raise ValueError(f"Page {number} has no readable text. Use a clearer scan.")
-        parts.append(text)
+        if text.strip():
+            parts.append(text)
+    if not parts:
+        raise ValueError("No readable text was found in this PDF. Use a clearer scan.")
     return normalize_text("\n\n".join(parts))
 
 

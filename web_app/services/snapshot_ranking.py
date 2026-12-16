@@ -50,13 +50,14 @@ def load_jobs():
 
 
 def _matches_role(title, role):
+    """Match all role terms after expanding aliases and dropping seniority markers."""
     aliases = {'bi': 'business intelligence', 'ml': 'machine learning', 'ai': 'artificial intelligence'}
     def tokens(text):
         for abbreviation, expanded in aliases.items():
             text = re.sub(r'\b' + abbreviation + r'\b', expanded, text.lower())
         return set(re.findall(r'[a-z]+', text)) - {'senior','junior','lead','sr','jr','principal','entry','level'}
     wanted, actual = tokens(role), tokens(title)
-    return bool(wanted) and len(wanted & actual) / len(wanted) >= 0.6
+    return bool(wanted) and wanted <= actual
 
 
 def _posting_date(value):
@@ -104,8 +105,8 @@ def rank_profile_jobs(profile, roles, *, job_rows=None, semantic_engine=None):
         eligible.append(row)
     baseline = calculate_job_matches(eligible, profile['experience_years'])
     by_id = {r['job_id']: r for r in eligible}
-    # Choose the three best skill matches across every eligible role and listing,
-    # before the smaller pool used for semantic scoring can exclude a result.
+    # Choose the three best skill matches before the semantic pool can exclude a
+    # listing. Without role suggestions, consider every eligible Naukri post.
     naukri_candidates = []
     for row in baseline:
         original = by_id[row['job_id']]
@@ -113,12 +114,13 @@ def rank_profile_jobs(profile, roles, *, job_rows=None, semantic_engine=None):
             continue
         matching_role = next((r['role_title'] for r in roles
                               if _matches_role(row['job_title'], r['role_title'])), None)
-        if matching_role:
-            job = dict(row)
-            job.update(job_url=original['job_url'],
-                       posting_date=str(original.get('posting_date') or ''),
-                       recommended_role=matching_role)
-            naukri_candidates.append(job)
+        if roles and not matching_role:
+            continue
+        job = dict(row)
+        job.update(job_url=original['job_url'],
+                   posting_date=str(original.get('posting_date') or ''),
+                   recommended_role=matching_role)
+        naukri_candidates.append(job)
     naukri_candidates.sort(key=lambda j: (j['skill_match_percentage'],
                                          _posting_date(j['posting_date']),
                                          j['matched_skills']), reverse=True)

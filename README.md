@@ -2,14 +2,16 @@
 
 AI Career Intelligence System is a local Streamlit app that turns a resume into a career exploration report. It extracts skills and experience, recommends roles through Ollama, compares the resume with saved job posts, and suggests what to learn next.
 
+Choose **Theme** in the sidebar to switch between Studio, Midnight, and Botanical. Each theme has its own resume illustration and works on desktop and mobile.
+
 ## What the app does
 
 | Area | What you get |
 | --- | --- |
 | Resume fit | Detected skills, experience, and up to three recommended roles with explanations and fit scores. |
 | Skills to improve | Learning priorities for each role. Select a skill to generate a topic outline and a practice project. |
-| Relevant jobs | Naukri search links for the recommended roles and up to three historical matches from the available job data. |
-| Career Assistant | Follow-up questions about the current resume and its report, with replies from the configured Ollama model. |
+| Relevant jobs | Naukri search links for suggested roles and up to three historical matches. Skill-based matches can still appear when role analysis is unavailable. |
+| Career Assistant | Ask about the current resume and its role analysis. The configured Ollama model streams its replies. |
 
 ## Quick start on Windows
 
@@ -29,11 +31,11 @@ ollama pull qwen3:4b
 .\venv\Scripts\python.exe -m streamlit run .\web_app\app.py
 ```
 
-Open the local URL printed by Streamlit. You can also use `start_app.ps1` once `venv` is ready. Upload a resume to begin automatically, or paste text and choose **Analyze pasted text**.
+Open the local URL printed by Streamlit. The upload screen starts loading the configured model in the background when Ollama is reachable. The report previews extracted skills and experience, then shows suggested roles while job ranking finishes. You can also use `start_app.ps1` once `venv` is ready. Upload a resume to begin automatically, or paste text and choose **Analyze pasted text**.
 
 ### Resume formats
 
-- Text-based PDFs, DOCX files, TXT files, PNG and JPEG images, and pasted text are supported.
+- Text-based PDFs, DOCX files, TXT files, PNG and JPEG images, and pasted text are supported. Readable PDFs can contain blank pages.
 - Image OCR uses Tesseract or the built-in Windows OCR engine. Scanned PDFs also require Poppler to render pages. Set `TESSERACT_CMD` or `POPPLER_PATH` for tools outside the default search locations.
 - Legacy `.doc` conversion requires LibreOffice.
 
@@ -42,7 +44,7 @@ Open the local URL printed by Streamlit. You can also use `start_app.ps1` once `
 1. The app validates the input, extracts text, recognizes skills, parses employment dates, and builds a profile for the current resume. Overlapping employment dates are counted once.
 2. Ollama suggests role titles and the skills each role may require. Python checks the resume evidence and calculates **role fit = 70% skill score + 30% experience score**.
 3. The job matcher compares extracted skills with the listed requirements of each posting. The historical cards use skill overlap, with posting date breaking ties. Optional semantic scoring affects the broader internal ranking.
-4. The app turns below-target skills into learning priorities. Career Assistant uses an excerpt of the resume, selected results, and recent messages to answer follow-up questions. The chat resets when the active resume changes.
+4. The app turns below-target skills into learning priorities. Career Assistant finds relevant passages across the extracted resume and uses the current role analysis and recent messages to answer follow-up questions. The chat resets when the active resume changes.
 
 ## Configuration
 
@@ -63,6 +65,7 @@ Set these variables in the shell that starts Streamlit. `.env.example` lists the
 | Path | Purpose |
 | --- | --- |
 | `web_app/app.py` | Streamlit upload, results, skill selection, and chat UI. |
+| `web_app/styles.css`, `web_app/static/` | Theme styles and the three locally served illustrations. |
 | `web_app/services/` | Input validation, analysis flow, ranking, insights, and chat. |
 | `resume_ai/` | Resume parsing, profile building, role assessment, and learning plans. |
 | `resume_extractor.py`, `scripts/windows_ocr.ps1` | Document and image text extraction. |
@@ -72,10 +75,10 @@ Set these variables in the shell that starts Streamlit. `.env.example` lists the
 ## Tests
 
 ```powershell
-.\venv\Scripts\python.exe -m unittest discover -s tests -p test_automated_analysis.py -v
+.\venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The tests cover input isolation, mixed PDF/OCR routing, overlapping experience, job grouping, and partial results when role or job engines fail. They simulate external model responses where appropriate.
+The tests cover input isolation, PDF and OCR handling, role groups, partial analysis, and streamed resume answers. They also verify that changing the theme preserves the current analysis and conversation.
 
 ## Interpreting results
 

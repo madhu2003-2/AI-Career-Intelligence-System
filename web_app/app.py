@@ -24,6 +24,7 @@ if str(PROJECT_ROOT) not in sys.path:
 # in-app message instead of a raw Streamlit traceback page -- and is
 # still fully logged server-side for debugging.
 try:
+    from resume_ai.role_recommender_ai import start_model_warmup
     from web_app.services.analysis_service import analyze_resume
     from web_app.services.input_service import MAX_UPLOAD_BYTES, MIN_TEXT_CHARS, SUPPORTED_EXTENSIONS
     from web_app.services.insights_service import skill_names
@@ -43,7 +44,13 @@ except Exception as exc:
 # Bump ANALYSIS_VERSION whenever the analysis logic changes. It is part
 # of the cache key, so old results are never reused after an upgrade.
 # ---------------------------------------------------------
-ANALYSIS_VERSION = "3.2-top-three-jobs"
+ANALYSIS_VERSION = "3.4-ollama-resume-assistant"
+
+THEMES = {
+    "Studio": ("studio", "An ivory resume and brass pen on a warm clay desk"),
+    "Midnight": ("midnight", "A resume on dark glass beside two mint light trails"),
+    "Botanical": ("botanical", "A cream resume and sage notebook beside an olive sprig"),
+}
 
 RANKING_CONFIG = {
     "base_weight": 0.30,
@@ -58,106 +65,12 @@ RANKING_CONFIG = {
 # ---------------------------------------------------------
 st.set_page_config(
     page_title="AI Career Intelligence System",
-    page_icon="🎯",
+    page_icon=":material/description:",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
-st.markdown('<div id="top"></div>', unsafe_allow_html=True)
-
-
-# ---------------------------------------------------------
-# DESIGN TOKENS + CUSTOM CSS
-# ---------------------------------------------------------
-st.markdown(
-    """
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap');
-
-        :root {
-            --ink: #141B2E;
-            --indigo: #4C5FD5;
-            --indigo-soft: #EEF0FD;
-            --gold: #E8A33D;
-            --gold-soft: #FBF1DF;
-            --teal: #1FAE8A;
-            --teal-soft: #E7F7F2;
-            --rose: #D1495B;
-            --rose-soft: #FBEAEC;
-            --paper: #F6F7FB;
-            --line: #E2E5F0;
-            --muted: #5B6478;
-        }
-
-        .stApp { background-color: var(--paper); font-family: 'Manrope', sans-serif; color: var(--ink); }
-        h1, h2, h3, .main-title, .stage-number, .status-value, .metric-value { font-family: 'Sora', sans-serif; }
-
-        .main-title { font-size: 46px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; margin-bottom: 10px; color: var(--ink); }
-        .subtitle { font-size: 18px; color: var(--muted); max-width: 640px; line-height: 1.5; margin-bottom: 18px; }
-        .accent-rule { height: 4px; width: 96px; border-radius: 2px; background: linear-gradient(90deg, var(--indigo), var(--gold)); margin-bottom: 34px; }
-
-        .section-heading { font-family: 'Sora', sans-serif; font-size: 22px; font-weight: 600; color: var(--ink); margin: 6px 0 16px 0; scroll-margin-top: 24px; }
-
-        .info-card { padding: 24px; border-radius: 14px; border: 1px solid var(--line); background-color: #ffffff; height: 100%; }
-        .info-badge { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 14px; background-color: var(--indigo-soft); }
-        .info-badge.gold { background-color: var(--gold-soft); }
-        .info-title { font-family: 'Sora', sans-serif; font-size: 19px; font-weight: 600; margin-bottom: 8px; color: var(--ink); }
-        .info-text { color: var(--muted); font-size: 15px; line-height: 1.6; }
-
-        .metric-card { padding: 18px 20px; border-radius: 14px; border: 1px solid var(--line); background-color: #ffffff; }
-        .metric-icon { font-size: 19px; margin-bottom: 8px; }
-        .metric-value { font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.25; word-break: break-word; }
-        .metric-label { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
-
-        /* ---------------- Skills ---------------- */
-        .chip-box { display: flex; flex-wrap: wrap; gap: 8px; max-height: 260px; overflow-y: auto; padding: 18px; border-radius: 14px; border: 1px solid var(--line); background: #ffffff; }
-        .chip { padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--indigo-soft); color: var(--indigo); }
-        .chip.mapped { background: var(--teal-soft); color: #0F7A5E; }
-
-        /* ---------------- Role panels ---------------- */
-        .role-card { padding: 22px; border-radius: 14px; border: 1px solid var(--line); background: #ffffff; height: 100%; }
-        .role-rank { display: inline-block; font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--gold-soft); color: #8A5A12; margin-bottom: 10px; }
-        .role-title { font-family: 'Sora', sans-serif; font-size: 19px; font-weight: 600; line-height: 1.3; margin-bottom: 6px; }
-        .role-meta { font-size: 13px; color: var(--muted); margin-bottom: 14px; line-height: 1.5; }
-        .role-sub { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px 0; }
-        .gap-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-        .stars { color: var(--gold); letter-spacing: 2px; white-space: nowrap; }
-        .road-phase { font-size: 13.5px; line-height: 1.5; margin-bottom: 10px; }
-        .road-phase b { color: var(--ink); }
-        .road-phase span { color: var(--muted); }
-
-        /* ---------------- Workflow ---------------- */
-        .stage-row { display: flex; align-items: flex-start; gap: 16px; position: relative; padding-bottom: 26px; }
-        .stage-row:last-child { padding-bottom: 0; }
-        .stage-row::before { content: ""; position: absolute; left: 19px; top: 40px; bottom: 0; width: 2px; background-color: var(--line); }
-        .stage-row:last-child::before { display: none; }
-        .stage-number { flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; background-color: var(--indigo); color: #ffffff; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; z-index: 1; }
-        .stage-body { padding-top: 6px; }
-        .stage-title { font-size: 16px; font-weight: 600; color: var(--ink); margin-bottom: 3px; }
-        .stage-text { font-size: 14.5px; color: var(--muted); line-height: 1.5; }
-
-        /* ---------------- Status cards ---------------- */
-        .status-card { padding: 20px 22px; border-radius: 14px; border: 1px solid var(--line); background-color: #ffffff; }
-        .status-label { font-size: 13.5px; color: var(--muted); margin-bottom: 10px; }
-        .status-value { font-size: 19px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 8px; }
-        .status-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-        .status-dot.done { background-color: var(--teal); }
-        .status-dot.active { background-color: var(--gold); }
-
-        /* ---------------- Sidebar ---------------- */
-        section[data-testid="stSidebar"] { background-color: var(--ink); }
-        section[data-testid="stSidebar"] * { color: #E9ECF7 !important; font-family: 'Manrope', sans-serif; }
-        .sidebar-brand { font-family: 'Sora', sans-serif; font-size: 20px; font-weight: 700; color: #ffffff !important; margin-bottom: 4px; }
-        .sidebar-caption { font-size: 12.5px; color: #8C93AE !important; margin-bottom: 20px; }
-        .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; font-size: 14.5px; margin-bottom: 4px; text-decoration: none; }
-        .nav-item.active { background-color: rgba(76, 95, 213, 0.35); font-weight: 600; }
-        .nav-item.disabled { opacity: 0.55; justify-content: space-between; }
-        .nav-soon { font-size: 10px; background-color: rgba(255, 255, 255, 0.12); padding: 2px 7px; border-radius: 20px; }
-        .nav-section-label { font-size: 12px; color: #717A96 !important; margin: 18px 0 8px 2px; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+st.html(Path(__file__).with_name("styles.css"))
 
 
 # ---------------------------------------------------------
@@ -167,25 +80,6 @@ st.markdown(
 def esc(value) -> str:
     """Escape text that comes from a resume or database before putting it in HTML."""
     return html.escape(str(value), quote=True)
-
-
-def render_metric_card(column, icon: str, value, label: str) -> None:
-    with column:
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-icon">{icon}</div>
-                <div class="metric-value">{esc(value)}</div>
-                <div class="metric-label">{esc(label)}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-
-def stars_html(count: int) -> str:
-    count = max(0, min(5, int(count)))
-    return f'<span class="stars" title="Importance {count}/5">{"★" * count}{"☆" * (5 - count)}</span>'
 
 
 # ---------------------------------------------------------
@@ -210,8 +104,18 @@ def run_pipeline(active_input: dict, key: str) -> None:
         progress = st.progress(0)
         def update(percent, message):
             progress.progress(percent, text=message)
+
+        def show_profile(profile):
+            st.write(f"**Experience found:** {profile['experience_years']:.1f} years")
+            skills = skill_names(profile.get("unique_skills"))
+            if skills:
+                st.write("**Extracted skills:** " + ", ".join(skills[:12]))
+
+        def show_roles(roles):
+            st.write("**Suggested roles:** " + ", ".join(role["role_title"] for role in roles))
+
         try:
-            report = analyze_resume(active_input, progress=update)
+            report = analyze_resume(active_input, progress=update, profile_ready=show_profile, roles_ready=show_roles)
             st.session_state["analysis"] = dict(report, key=key, input_name=active_input["name"])
             partial = report["status"] == "partial"
             status.update(label="Analysis finished with some stages unavailable" if partial else "Analysis complete",
@@ -227,30 +131,25 @@ def run_pipeline(active_input: dict, key: str) -> None:
 # ---------------------------------------------------------
 
 def render_skills(profile: dict) -> None:
-    st.markdown(
-        '<div class="section-heading" id="section-skills">Your existing skills</div>',
-        unsafe_allow_html=True,
-    )
+    st.subheader("Your existing skills", anchor="section-skills")
 
     unique = skill_names(profile.get("unique_skills"))
     mapped = {s.lower() for s in skill_names(profile.get("mapped_skills"))}
 
     c1, c2, c3, c4 = st.columns(4)
-    render_metric_card(c1, "🧩", len(unique), "Unique skills")
-    render_metric_card(c2, "🛠️", len(profile.get("technical_skills") or []), "Technical skills")
-    render_metric_card(c3, "💼", len(profile.get("experience_skills") or []), "Experience skills")
-    render_metric_card(c4, "✅", len(mapped), "Mapped canonical skills")
-
-    st.write("")
+    c1.metric("Unique skills", len(unique), border=True)
+    c2.metric("Technical skills", len(profile.get("technical_skills") or []), border=True)
+    c3.metric("Experience skills", len(profile.get("experience_skills") or []), border=True)
+    c4.metric("Catalog matches", len(mapped), border=True)
     st.write(f"**Candidate:** {profile.get('candidate_name', 'Unknown')}")
 
     if unique:
         chips = "".join(
-            f'<span class="chip{" mapped" if s.lower() in mapped else ""}">{esc(s)}</span>'
+            f'<span class="skill-chip{" mapped" if s.lower() in mapped else ""}">{esc(s)}</span>'
             for s in unique
         )
-        st.markdown(f'<div class="chip-box">{chips}</div>', unsafe_allow_html=True)
-        st.caption("Green skills matched the local skill catalog; blue skills were extracted from the resume.")
+        st.html(f'<div class="skill-list">{chips}</div>')
+        st.caption("Check marks indicate skills matched to the skill catalog.")
     else:
         st.info("No skills were found in this resume.")
 
@@ -270,7 +169,7 @@ def render_role_fit(insights: dict) -> None:
         st.info("Career roles are unavailable. Check the analysis messages below.")
         return
     for index, role in enumerate(roles, 1):
-        with st.container(border=True):
+        with st.container(border=True, key=f"career-role-{index}"):
             st.markdown(f"**{index}. {role['title']}**")
             st.metric("Resume fit", f"{role['best_score']:.1f} / 100")
             for reason in role.get("why_it_fits", []):
@@ -328,23 +227,25 @@ def render_skill_improvement(insights: dict, analysis_key: str) -> None:
     st.caption("Stars show learning priority. A skill missing from a resume may still be known.")
 
 def render_relevant_jobs(insights: dict, ranking: dict) -> None:
-    st.subheader("Relevant and recent job roles on Naukri")
+    st.subheader("Relevant jobs on Naukri")
     roles = insights.get("roles") or []
-    if not roles:
+    if roles:
+        st.caption("Search Naukri for current jobs and sort by date there.")
+        for index, role in enumerate(roles, 1):
+            title = role["title"]
+            st.markdown(f"**{index}. {title}**")
+            slug = re.sub(r"[^a-z0-9]+", "-", title.casefold()).strip("-")
+            if slug:
+                st.link_button(f"Search current {title} jobs on Naukri", f"https://www.naukri.com/{slug}-jobs", key=f"search_{index}")
+    else:
         st.info("Job searches by role will appear when career role analysis is available.")
-        return
-    st.caption("Search Naukri for current jobs and sort by date there. Previous posts below come from the available dataset and may have closed.")
-    for index, role in enumerate(roles, 1):
-        title = role["title"]
-        st.markdown(f"**{index}. {title}**")
-        slug = re.sub(r"[^a-z0-9]+", "-", title.casefold()).strip("-")
-        if slug:
-            st.link_button(f"Search current {title} jobs on Naukri", f"https://www.naukri.com/{slug}-jobs", key=f"search_{index}")
-    st.markdown("**Top three previous posts by resume skill match**")
     jobs = ranking.get("naukri_top_jobs", [])[:3]
     if not jobs:
-        st.write("No previous Naukri posts matched the resume and recommended roles in the available dataset.")
+        target = "the resume and recommended roles" if roles else "the resume skills"
+        st.write(f"No previous Naukri posts matched {target} in the available dataset.")
         return
+    st.markdown("**Top previous posts by resume skill match**")
+    st.caption("Previous posts come from the available dataset and may have closed.")
     for job_index, job in enumerate(jobs, 1):
         st.write(f"{job_index}. {job.get('job_title', 'Job')} — {job.get('company', '')} · {job.get('location', '')}")
         st.write(f"Resume skill match: **{job['skill_match_percentage']:.1f}%** "
@@ -354,9 +255,8 @@ def render_relevant_jobs(insights: dict, ranking: dict) -> None:
 
 
 def render_career_assistant(report: dict | None) -> None:
-    st.markdown('<div id="section-assistant"></div>', unsafe_allow_html=True)
-    st.subheader("Career Assistant")
-    st.write("Ask about your resume, career roles, skills to improve, or previous job posts.")
+    st.header("Career Assistant", anchor="section-assistant")
+    st.write("Ask about your experience, projects, education, certifications, or recommended roles and learning steps.")
     if not report or report.get("status") not in ("done", "partial"):
         st.info("Upload or paste your resume to start a conversation.")
         return
@@ -367,9 +267,9 @@ def render_career_assistant(report: dict | None) -> None:
         st.session_state.pop("career_chat_failed", None)
         st.rerun()
     if not messages:
-        st.caption("Try asking: Which skill should I learn first for my recommended role?")
+        st.caption("Try asking which projects support a recommended role, or what your resume says about a certification.")
 
-    with st.container(border=True):
+    with st.container(border=True, key="career-conversation"):
         for message in messages:
             with st.chat_message(message["role"]):
                 st.markdown(message["content"])
@@ -379,7 +279,7 @@ def render_career_assistant(report: dict | None) -> None:
             st.warning("The assistant could not respond. Check that Ollama and the model are running, then retry.")
             retry = st.button("Retry last question", key="retry_career_chat")
 
-        prompt = st.chat_input("Ask your career assistant", key="career_chat_input", max_chars=1600)
+        prompt = st.chat_input("Ask about your resume", key="career_chat_input", max_chars=1600, submit_mode="disable")
         if prompt:
             messages.append({"role": "user", "content": prompt})
             st.session_state.pop("career_chat_failed", None)
@@ -387,11 +287,10 @@ def render_career_assistant(report: dict | None) -> None:
                 st.markdown(prompt)
         if prompt or retry:
             try:
-                from web_app.services.chat_service import answer_career_question
+                from web_app.services.chat_service import stream_career_answer
                 with st.chat_message("assistant"):
                     with st.spinner("Thinking..."):
-                        answer = answer_career_question(report, messages)
-                    st.markdown(answer)
+                        answer = st.write_stream(stream_career_answer(report, messages))
                 messages.append({"role": "assistant", "content": answer})
                 st.session_state.pop("career_chat_failed", None)
             except Exception:
@@ -404,43 +303,39 @@ def render_career_assistant(report: dict | None) -> None:
 # SIDEBAR
 # ---------------------------------------------------------
 with st.sidebar:
-    st.markdown('<div class="sidebar-brand">🎯 AI Career Intelligence</div>', unsafe_allow_html=True)
-    st.markdown('<div class="sidebar-caption">Web application &middot; Stage 4</div>', unsafe_allow_html=True)
-    st.markdown('<div class="nav-section-label">Navigate</div>', unsafe_allow_html=True)
-
     has_results = (st.session_state.get("analysis") or {}).get("status") in ("done", "partial")
-
-    nav_items = [
-        ("🏠", "Home", "#top", True),
-        ("📄", "Add Resume", "#section-upload", False),
-        ("🧩", "Analysis results", "#section-results" if has_results else None, False),
-        ("💬", "Career Assistant", "#section-assistant", False),
-    ]
-
-    for icon, label, anchor, is_active in nav_items:
-        if anchor:
-            active_class = " active" if is_active else ""
-            st.markdown(
-                f'<a class="nav-item{active_class}" href="{anchor}">{icon}&nbsp;&nbsp;{label}</a>',
-                unsafe_allow_html=True,
-            )
-        else:
-            st.markdown(
-                f'<div class="nav-item disabled">{icon}&nbsp;&nbsp;{label}'
-                f'<span class="nav-soon">After analysis</span></div>',
-                unsafe_allow_html=True,
-            )
+    results_link = '<a href="#section-results">Analysis results</a>' if has_results else ''
+    st.html(f"""
+        <a class="career-brand" href="#top">AI Career<br>Intelligence</a>
+        <nav class="career-nav" aria-label="Workspace">
+            <a href="#top">Overview</a>
+            <a href="#section-upload">Add resume</a>
+            {results_link}
+            <a href="#section-assistant">Career Assistant</a>
+        </nav>
+    """)
+    theme = st.selectbox("Theme", list(THEMES), key="career_theme")
 
 
 # ---------------------------------------------------------
 # MAIN HEADER
 # ---------------------------------------------------------
-st.markdown('<div class="main-title">AI Career Intelligence System</div>', unsafe_allow_html=True)
-st.markdown(
-    '<div class="subtitle">Turn your resume into personalized career intelligence.</div>',
-    unsafe_allow_html=True,
-)
-st.markdown('<div class="accent-rule"></div>', unsafe_allow_html=True)
+theme_slug, image_alt = THEMES[theme]
+base_path = st.get_option("server.baseUrlPath").strip("/")
+static_path = f"/{base_path}/app/static" if base_path else "/app/static"
+st.html(f"""
+    <section class="career-hero career-theme-{theme_slug}" id="top" aria-labelledby="career-title">
+        <div class="career-hero-copy">
+            <h1 id="career-title">Find roles that fit your resume.</h1>
+            <p>See where your experience fits, which skills to build, and what your resume says about your work.</p>
+            <a class="career-action" href="#section-upload">Add your resume <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="career-hero-media">
+            <img src="{esc(static_path)}/{theme_slug}.webp" alt="{esc(image_alt)}"
+                 width="1200" height="900" fetchpriority="high">
+        </div>
+    </section>
+""")
 
 
 # ---------------------------------------------------------
@@ -449,20 +344,12 @@ st.markdown('<div class="accent-rule"></div>', unsafe_allow_html=True)
 # A new input starts the full analysis automatically. Pasted text has
 # no "finished" signal, so it needs one button press.
 # ---------------------------------------------------------
-st.markdown(
-    '<div class="section-heading" id="section-upload">Add your resume</div>',
-    unsafe_allow_html=True,
-)
-st.markdown(
-    '<div class="info-text" style="margin-bottom: 12px;">'
-    "Upload a file or paste text. The analysis starts by itself."
-    "</div>",
-    unsafe_allow_html=True,
-)
-
 st.session_state.setdefault("uploader_nonce", 0)
 
-tab_upload, tab_paste = st.tabs(["📎 Upload a file", "📝 Paste text"])
+with st.container(border=True, key="career-upload"):
+    st.header("Add your resume", anchor="section-upload")
+    st.caption("Upload a file to start automatically, or paste your resume text.")
+    tab_upload, tab_paste = st.tabs(["Upload a file", "Paste text"])
 
 with tab_upload:
     uploaded_resume = st.file_uploader(
@@ -470,6 +357,7 @@ with tab_upload:
         type=list(SUPPORTED_EXTENSIONS),
         accept_multiple_files=False,
         help="PDF, DOCX, DOC, TXT, PNG, JPG or JPEG. Images use Tesseract or Windows OCR; DOC needs LibreOffice.",
+        label_visibility="collapsed",
         key=f"uploader_{st.session_state['uploader_nonce']}",
     )
 
@@ -553,7 +441,7 @@ if active_input:
             st.rerun()
 
     elif stored and stored.get("status") in ("done", "partial"):
-        st.markdown('<div id="section-results"></div>', unsafe_allow_html=True)
+        st.header("Analysis results", anchor="section-results")
         fit_tab, improvement_tab, jobs_tab = st.tabs(["Resume fit", "Skills to improve", "Relevant jobs"])
         with fit_tab:
             render_skills(stored["profile"])
@@ -571,39 +459,9 @@ if active_input:
             st.write(f"Experience: {stored['profile']['experience_years']:.1f} years (overlapping dates counted once)")
             st.write(", ".join(stored["profile"].get("experience_roles", [])))
             st.text(stored["profile"]["resume_text"])
+else:
+    start_model_warmup()
 
 
 
 render_career_assistant(stored)
-
-
-# ---------------------------------------------------------
-# WORKFLOW
-# ---------------------------------------------------------
-st.write("")
-st.markdown('<div class="section-heading">How the system works</div>', unsafe_allow_html=True)
-
-workflow = [
-    ("1", "Add Resume", "Upload a PDF, DOCX, DOC, TXT, PNG or JPG, or paste text."),
-    ("2", "Resume Analysis", "Extract skills and experience."),
-    ("3", "Career roles", "Ollama suggests distinct roles; Python checks resume evidence."),
-    ("4", "Relevant jobs", "Find role-based job posts and search Naukri."),
-    ("5", "Career Insights", "See top roles, skill gaps and a roadmap."),
-]
-
-stage_html = ""
-for number, title, description in workflow:
-    stage_html += f"""
-        <div class="stage-row">
-            <div class="stage-number">{number}</div>
-            <div class="stage-body">
-                <div class="stage-title">{title}</div>
-                <div class="stage-text">{description}</div>
-            </div>
-        </div>
-    """
-st.markdown(stage_html, unsafe_allow_html=True)
-
-st.write("")
-
-
