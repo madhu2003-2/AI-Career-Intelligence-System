@@ -42,10 +42,13 @@ def load_jobs():
             finally:
                 connection.close()
         except Exception:
-            logger.exception('Configured database unavailable; using local job dataset')
-            warnings.append('The job database is unavailable; results use the local job dataset.')
+            logger.exception('Configured job database unavailable')
+            warnings.append('The job database is unavailable.')
     path = ROOT / 'cleaned_jobs.csv'
-    jobs = _csv_jobs(str(path), path.stat().st_mtime_ns)
+    try:
+        jobs = _csv_jobs(str(path), path.stat().st_mtime_ns)
+    except FileNotFoundError:
+        return [], None, warnings
     return jobs, 'Local cleaned_jobs.csv (availability not verified)', warnings
 
 

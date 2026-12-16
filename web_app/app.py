@@ -239,6 +239,9 @@ def render_relevant_jobs(insights: dict, ranking: dict) -> None:
                 st.link_button(f"Search current {title} jobs on Naukri", f"https://www.naukri.com/{slug}-jobs", key=f"search_{index}")
     else:
         st.info("Job searches by role will appear when career role analysis is available.")
+    if not ranking.get("source"):
+        st.caption("Historical job listings are unavailable without a job data source.")
+        return
     jobs = ranking.get("naukri_top_jobs", [])[:3]
     if not jobs:
         target = "the resume and recommended roles" if roles else "the resume skills"

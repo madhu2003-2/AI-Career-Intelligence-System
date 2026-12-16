@@ -1,0 +1,15 @@
+# Include only the files the web image needs.
+**
+!requirements-web.txt
+!*.py
+!.streamlit/
+!.streamlit/config.toml
+!resume_ai/
+!resume_ai/*.py
+!web_app/
+!web_app/app.py
+!web_app/styles.css
+!web_app/services/
+!web_app/services/*.py
+!web_app/static/
+!web_app/static/*.webp

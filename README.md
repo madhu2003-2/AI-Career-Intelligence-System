@@ -39,6 +39,12 @@ Open the local URL printed by Streamlit. The upload screen starts loading the co
 - Image OCR uses Tesseract or the built-in Windows OCR engine. Scanned PDFs also require Poppler to render pages. Set `TESSERACT_CMD` or `POPPLER_PATH` for tools outside the default search locations.
 - Legacy `.doc` conversion requires LibreOffice.
 
+## Deploy on Railway
+
+Deploy this repository as a Railway service. Railway detects the root Dockerfile, which runs Streamlit on the provided `PORT` and includes Poppler, Tesseract, and LibreOffice. In the service settings, set the healthcheck path to `/_stcore/health` and generate a Railway public domain.
+
+The image excludes PDFs, CSV datasets, and local environment files. Resume parsing and the three themes work without a dataset. Historical matches require a MySQL jobs source, and the image uses skill and experience scoring. AI role recommendations, skill lessons, and Career Assistant require a reachable Ollama server. Set `OLLAMA_HOST` to that server and `RESUME_AI_MODEL` to an installed model. Use private networking if Ollama is a separate Railway service.
+
 ## How it works
 
 1. The app validates the input, extracts text, recognizes skills, parses employment dates, and builds a profile for the current resume. Overlapping employment dates are counted once.
