@@ -55,7 +55,7 @@ class CareerAssistantTests(unittest.TestCase):
             messages = chat_service._messages(
                 {"profile": {"resume_text": resume}}, [{"role": "user", "content": question}]
             )
-        evidence = messages[-1]["content"].splitlines()[0]
+        evidence = messages[-1]["content"].split("\n\n", 1)[0]
         self.assertIn("24 stores", evidence)
         self.assertIn("Final question: " + question, messages[-1]["content"])
         self.assertIn("Copy exact names, numbers, dates", messages[0]["content"])
