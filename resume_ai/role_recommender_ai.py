@@ -1133,7 +1133,9 @@ def _build_user_prompt(
     if preferred_title:
         profile["preferred_past_title"] = _clip(preferred_title, 60)
     safe = json.dumps(profile, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e")
-    text = f"Recommend up to {max_roles} roles.\n"
+    text = f"Recommend {max_roles} distinct roles if the profile supports that many.\n"
+    if max_roles > 1:
+        text += "Alternate roles should share at least two skills with the candidate.\n"
     if require_title:
         text += "Use preferred_past_title as the first job title, removing seniority labels.\n"
     text += f"<candidate_profile>{safe}</candidate_profile>"

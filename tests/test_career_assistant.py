@@ -47,6 +47,19 @@ class CareerAssistantTests(unittest.TestCase):
         self.assertTrue(any('May 2022' in passage for passage in context['resume_passages']))
         self.assertEqual(context['recent_conversation'][-1]['role'], 'assistant')
 
+    def test_compact_prompt_prioritizes_exact_resume_evidence(self):
+        resume = ("Prepared weekly reporting packs.\n" * 150
+                  + "Automated reconciliation across 24 stores and saved 6 hours each week.")
+        question = "How many stores did the reconciliation work cover?"
+        with patch.object(chat_service, "NUM_CTX", 2048):
+            messages = chat_service._messages(
+                {"profile": {"resume_text": resume}}, [{"role": "user", "content": question}]
+            )
+        evidence = messages[-1]["content"].splitlines()[0]
+        self.assertIn("24 stores", evidence)
+        self.assertIn("Final question: " + question, messages[-1]["content"])
+        self.assertIn("Copy exact names, numbers, dates", messages[0]["content"])
+
     def test_stream_retries_legacy_think_error_before_first_chunk(self):
         class OldServerError(RuntimeError):
             status_code = 400

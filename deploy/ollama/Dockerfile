@@ -27,7 +27,9 @@ USER ollama
 COPY pull-model.sh /usr/local/bin/pull-model.sh
 RUN sh /usr/local/bin/pull-model.sh
 
-ENV OLLAMA_HOST=[::]:11434
+ENV OLLAMA_HOST=[::]:11434 \
+    OLLAMA_FLASH_ATTENTION=1 \
+    OLLAMA_KV_CACHE_TYPE=q8_0
 EXPOSE 11434
 ENTRYPOINT ["/usr/bin/ollama"]
 CMD ["serve"]
