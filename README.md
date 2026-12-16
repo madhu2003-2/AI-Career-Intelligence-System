@@ -45,6 +45,19 @@ Deploy this repository as a Railway service. Railway detects the root Dockerfile
 
 The image excludes PDFs, CSV datasets, and local environment files. Resume parsing and the three themes work without a dataset. Historical matches require a MySQL jobs source, and the image uses skill and experience scoring. AI role recommendations, skill lessons, and Career Assistant require a reachable Ollama server. Set `OLLAMA_HOST` to that server and `RESUME_AI_MODEL` to an installed model. Use private networking if Ollama is a separate Railway service.
 
+For Railway Trial, deploy a second service named `ollama` from the same repository with `/deploy/ollama` as its root directory. Set its `PORT` to `11434` and its healthcheck to `/api/tags`. The image includes the CPU runner and the Qwen3 0.6B model. Keep this service on the private network so only the web app can reach the API.
+
+Set these variables on the Streamlit service:
+
+| Variable | Railway Trial value |
+| --- | --- |
+| `OLLAMA_HOST` | `http://ollama.railway.internal:11434` |
+| `RESUME_AI_MODEL` | `qwen3:0.6b` |
+| `RESUME_AI_NUM_CTX` | `2048` |
+| `RESUME_AI_MAX_ROLE_COUNT` | `2` |
+| `RESUME_AI_NUM_THREAD` | `2` |
+| `RESUME_AI_KEEP_ALIVE` | `2m` |
+
 ## How it works
 
 1. The app validates the input, extracts text, recognizes skills, parses employment dates, and builds a profile for the current resume. Overlapping employment dates are counted once.
